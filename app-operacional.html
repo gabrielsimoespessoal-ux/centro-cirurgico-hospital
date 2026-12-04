@@ -513,4 +513,37 @@ f.addEventListener('load',()=>{try{const d=f.contentDocument;const inject=()=>{i
   observer.observe(doc.head,{childList:true});
  });
 })();
-</script></body></html>
+</script><script>
+(function(){
+ const frame=document.getElementById('appFrame');if(!frame)return;
+ frame.addEventListener('load',()=>{
+  try{
+   const doc=frame.contentDocument;if(!doc)return;
+   let installed=false;
+   const install=()=>{
+    if(installed||doc.querySelector('script[data-hsj-ordem-mapa-controles]'))return;
+    installed=true;
+    const script=doc.createElement('script');
+    script.dataset.hsjOrdemMapaControles='1';
+    script.src='/patch-ordem-mapa-controles-20261204.js?v=20261204-01';
+    script.onerror=()=>console.error('Não foi possível carregar os controles de ordenação do mapa.');
+    doc.head.appendChild(script);
+   };
+   const marker='patch-ordem-geral-impressao-mapa-20261105.js';
+   const hook=node=>{
+    if(node?.tagName!=='SCRIPT'||!node.src?.includes(marker))return false;
+    if(doc.defaultView?.hsjAtualizarOrdemEspecialidade20261105)install();
+    else node.addEventListener('load',install,{once:true});
+    return true;
+   };
+   if([...doc.scripts].some(hook))return;
+   const observer=new MutationObserver(records=>{
+    for(const record of records)for(const node of record.addedNodes)
+     if(hook(node)){observer.disconnect();return}
+   });
+   observer.observe(doc.head,{childList:true});
+  }catch(error){console.error('Falha ao instalar controles de ordenação do mapa:',error)}
+ });
+})();
+</script>
+</body></html>
