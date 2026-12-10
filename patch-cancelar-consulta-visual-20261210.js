@@ -6,7 +6,7 @@ const keys=['appointment_date','consultation_date','consultation_time'];
 const allowed=x=>!!x&&x.active!==false&&['fila','consulta_preop'].includes(x.stage)&&keys.some(k=>!!x[k]);
 const signed=()=>!!uid&&S.profile?.approved===true&&!document.getElementById('shell')?.classList.contains('hide');
 const rowPath=id=>'/rest/v1/surgeries?id=eq.'+encodeURIComponent(id);
-const queryFields='id,active,stage,consultation_only,appointment_date,consultation_date,consultation_time,appointment_responsible,updated_at';
+const fieldsFor=x=>'id,active,stage,consultation_only,appointment_date,consultation_date,consultation_time,appointment_responsible'+(Object.hasOwn(x,'updated_at')?',updated_at':'');
 const same=(a,b)=>a.stage===b.stage&&a.consultation_only===b.consultation_only&&a.active===b.active&&keys.every(k=>(a[k]??null)===(b[k]??null))&&(!a.updated_at||a.updated_at===b.updated_at);
 const dataFor=x=>({appointment_date:null,consultation_date:null,consultation_time:null,appointment_responsible:null,...(x.stage==='consulta_preop'&&!x.consultation_only?{stage:'fila'}:{}),updated_by:uid});
 function guardedPath(x){
@@ -49,12 +49,12 @@ async function openCancel(id){
   if(busy||!signed())return;busy=true;yes.disabled=no.disabled=true;status.textContent='Conferindo agendamento atual no servidor…';
   let committed=false;
   try{
-   const response=await api(rowPath(id)+'&select='+queryFields);
+   const response=await api(rowPath(id)+'&select='+fieldsFor(x));
    const current=Array.isArray(response)&&response.length===1?response[0]:null;
    if(!allowed(current)||!same(x,current))throw Error('O agendamento mudou ou já foi cancelado. Atualize a lista e confira novamente.');
    if(!signed())throw Error('Sessão indisponível.');
    const payload=dataFor(current);
-   const result=await api(guardedPath(current)+'&select='+queryFields,{method:'PATCH',body:JSON.stringify(payload)});
+   const result=await api(guardedPath(current)+'&select='+fieldsFor(current),{method:'PATCH',body:JSON.stringify(payload)});
    if(!Array.isArray(result)||result.length!==1||String(result[0].id)!==String(id)||keys.some(k=>result[0][k]!=null)||result[0].stage!==(payload.stage||current.stage))throw Error('O servidor não confirmou o cancelamento. Atualize a lista antes de tentar novamente.');
    committed=true;host.replaceChildren();
    try{await load();fillFilters();renderCurrent();}catch{alert('Cancelamento confirmado no banco. Atualize a página para conferir a lista.');return;}
