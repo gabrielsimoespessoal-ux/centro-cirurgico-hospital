@@ -67,17 +67,23 @@
    'Olá, '+paciente.patient_name+'!',
    'Aqui é do Setor de Marcação de Cirurgia do Hospital São José.',
    '',
-   'Confirmamos seu agendamento cirúrgico:',
+   'Confirmamos seu pré-agendamento cirúrgico:',
    'Procedimento: '+(paciente.procedure_name||'Conforme orientação médica'),
    'Data: '+fmt(data.scheduled_date),
    'Horário da cirurgia: '+hora,
    'Chegada: '+(data.arrival_time?String(data.arrival_time).slice(0,5):'Conforme orientação da equipe'),
    'Local: '+(data.location||'Hospital São José'),
    '',
+   "⚠️ *IMPORTANTE – APRESENTAÇÃO ANTECIPADA DOS EXAMES*",
+   "",
+   "Para a formalização do agendamento cirúrgico, é obrigatório que o paciente compareça presencialmente ao Setor de Marcação de Cirurgia do Hospital São José, antes da data prevista para o procedimento, portando todos os exames pré-operatórios solicitados, para conferência e análise pela equipe responsável.",
+   "",
+   "A não apresentação antecipada dos exames poderá resultar na suspensão do procedimento cirúrgico.",
+   "",
    'Orientações: '+(data.instructions||'Conforme orientações da equipe assistencial'),
    '',
    'Responsável pelo agendamento: '+(data.scheduled_by_name||'Equipe de agendamento'),
-   'Por favor, confirme o recebimento. As imagens de orientações serão encaminhadas nesta conversa.'
+   'Por favor, confirme o recebimento e a ciência das orientações acima. As imagens de orientações serão encaminhadas nesta conversa.'
   ].join('\n');
   fechar();
   const overlay=document.createElement('div');
