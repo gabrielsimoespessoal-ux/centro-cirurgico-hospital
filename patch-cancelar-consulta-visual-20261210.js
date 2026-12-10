@@ -14,13 +14,19 @@ function guardedPath(x){
  for(const k of [...keys,'consultation_only','updated_at'])if(k in x)p+='&'+k+'='+(x[k]==null?'is.null':'eq.'+encodeURIComponent(String(x[k])));
  return p;
 }
-const style=document.createElement('style');style.textContent='.hsj-consult-cancel{display:inline-flex!important;align-items:center;justify-content:center;gap:4px;background:#fff0f0!important;border:1px solid #da7777!important;color:#a51d2d!important;font-weight:800!important;white-space:nowrap!important;border-radius:6px!important;padding:6px 8px!important}.hsj-consult-cancel:hover{background:#ffe0e0!important}.hsj-consult-cancel:disabled{opacity:.5;cursor:wait}.hsj-consult-state{display:block;margin:5px 0;color:#536b83;font-size:11px;line-height:1.4}.hsj-cancel-modal .notice{background:#fff5f5;border-left-color:#bc2534}.hsj-cancel-confirm{background:#b42332!important;color:white!important;border-color:#b42332!important}.hsj-consult-cancel[hidden]{display:none!important}';document.head.append(style);
+const style=document.createElement('style');style.textContent='.hsj-consult-cancel{display:inline-flex!important;align-items:center;justify-content:center;gap:4px;background:#fff0f0!important;border:1px solid #da7777!important;color:#a51d2d!important;font-weight:800!important;white-space:nowrap!important;border-radius:6px!important;padding:6px 8px!important}.hsj-consult-cancel:hover{background:#ffe0e0!important}.hsj-consult-cancel:disabled{opacity:.5;cursor:wait}.hsj-consult-state{display:block;margin:5px 0;color:#536b83;font-size:11px;line-height:1.4}.hsj-cancel-modal .notice{background:#fff5f5;border-left-color:#bc2534}.hsj-cancel-confirm{background:#b42332!important;color:white!important;border-color:#b42332!important}.hsj-consult-cancel[hidden]{display:none!important}#content .queue-table tbody td:first-child button[onclick^="previousStage("],#content .queue-table tbody td:first-child button[onclick^="suspendPatient("],#content .queue-table tbody td:first-child button[onclick^="deleteConsult("],#content .queue-table tbody td:first-child [data-hsj-cancel-consulta]{display:none!important}';document.head.append(style);
 let busy=false,scheduled=false;
 function dateBR(v){return /^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v).split('-').reverse().join('/'):String(v||'Não informada');}
 function add(tag,txt,cls){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;return el;}
 function identify(row){const el=row.querySelector('button[onclick^="editPatient("],button[onclick^="editConsult("]');return (el?.getAttribute('onclick')||'').match(/^(?:editPatient|editConsult)\(\s*['"]([a-zA-Z0-9_-]+)['"]\s*\)/)?.[1]||null;}
 function draw(){
- scheduled=false;if(!signed()||!['fila','consulta_preop'].includes(S.view))return;
+ scheduled=false;if(!signed())return;
+ if(S.view==='fila'){
+  const hiddenActions='#content .queue-table tbody td:first-child button[onclick^="previousStage("],#content .queue-table tbody td:first-child button[onclick^="suspendPatient("],#content .queue-table tbody td:first-child button[onclick^="deleteConsult("],#content .queue-table tbody td:first-child [data-hsj-cancel-consulta]';
+  for(const button of document.querySelectorAll(hiddenActions))button.remove();
+  return;
+ }
+ if(S.view!=='consulta_preop')return;
  const byId=new Map((S.rows||[]).map(x=>[String(x.id),x]));
  for(const tr of document.querySelectorAll('#content tbody tr')){
   const id=identify(tr),x=byId.get(id),cell=tr.cells[0];if(!id||!x||!cell)continue;
