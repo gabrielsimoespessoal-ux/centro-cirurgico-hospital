@@ -4,16 +4,10 @@ const oldOpen=window.hsjAgendaSurgery;
 window.hsjAgendaSurgery=async function(id){await oldOpen(id);const foot=document.querySelector('#modal .mf');if(!foot)return;const btn=[...foot.querySelectorAll('button')].find(b=>/Salvar triagem e encaminhar|Salvar triagem e agendar/i.test(b.textContent));if(!btn)return;
 btn.removeAttribute('onclick');btn.onclick=null;const fresh=btn.cloneNode(true);btn.replaceWith(fresh);fresh.type='button';fresh.textContent='Salvar triagem, agendar no Mapa e abrir lembrete WhatsApp';fresh.onclick=()=>window.hsjSaveAndMoveFinal(id);};
 window.hsjSaveAndMoveFinal=async function(id){if(working)return;working=true;const b=[...document.querySelectorAll('#modal .mf button')].find(b=>/Salvar triagem/i.test(b.textContent));const original=b?.textContent;const buttons=[...document.querySelectorAll('#modal .mf button')];const states=buttons.map(btn=>btn.disabled);buttons.forEach(btn=>btn.disabled=true);if(b)b.textContent='Salvando e verificando...';try{
-const catalog=window.hsjOrientacoes20261211,p=S.rows.find(x=>String(x.id)===String(id));
-if(!catalog){alert('Catálogo de orientações ainda não carregado. Atualize a página e tente novamente.');return;}
-const ins=document.getElementById('ac_instructions'),area=document.getElementById('hsj-orientacoes-anexos');
-const choice=area?.dataset.choice,originalInstructions=ins?.value;
-if(catalog.isGeneral(p)){
- if(!['local','nao-local'].includes(choice)){alert('Cirurgia Geral: informe obrigatoriamente se a anestesia é local ou não local.');area?.scrollIntoView({block:'center'});return;}
- if(!ins||!catalog.strip(ins.value)){alert('Preencha as orientações ao paciente.');return;}
- ins.value='Tipo de anestesia registrado pela equipe: '+(choice==='local'?'LOCAL':'NAO LOCAL')+'\n'+catalog.strip(ins.value);
-}
-let success;try{success=await window.hsjSaveSurgery(id)}finally{if(ins?.isConnected&&originalInstructions!==undefined)ins.value=originalInstructions}
+const catalog=window.hsjOrientacoes20261211,p=S.rows.find(x=>String(x.id)===String(id)),area=document.getElementById('hsj-orientacoes-anexos');
+if(!catalog||!p||!area){alert('Formulário de orientações ainda não carregado. Atualize a página.');return}
+if(!catalog.validChoice(p,area.dataset.choice)){alert(catalog.isUro(p)?'Informe se haverá internação antecipada da Urologia.':'Informe se a anestesia é local.');area.scrollIntoView({block:'center'});return}
+const success=await window.hsjSaveSurgery(id);
 if(!success){const msg=document.getElementById('ac_err')?.textContent||'Confira os campos obrigatórios da triagem e agendamento.';alert('Agendamento NÃO concluído: '+msg);return;}
 const confirmation=await api('/rest/v1/surgeries?id=eq.'+encodeURIComponent(id)+'&select=id,stage');
 if(!Array.isArray(confirmation)||confirmation.length!==1||confirmation[0].stage!=='mapa_cirurgico')throw Error('Não foi confirmada a movimentação pelo servidor.');
