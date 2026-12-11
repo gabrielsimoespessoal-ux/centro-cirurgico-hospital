@@ -4,6 +4,12 @@ window.__hsjCampoResponsavel20261027=true;
 function ensure(){
  const modal=document.querySelector('#modal .modal');
  if(!modal)return;
+ // O agendamento cirúrgico já tem o responsável próprio (ac_by).
+ // Não duplicar nem alterar o responsável histórico pelo cadastro do paciente.
+ if(modal.querySelector('#ac_date')&&modal.querySelector('#ac_by')){
+  modal.querySelectorAll('[data-responsavel-cadastro]').forEach(box=>box.remove());
+  return;
+ }
  const grid=modal.querySelector('.mb .grid');
  if(!grid)return;
  const existing=modal.querySelector('#f_registration_professional');
