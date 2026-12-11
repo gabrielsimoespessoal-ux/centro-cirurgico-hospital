@@ -62,11 +62,13 @@ async function canvasFor(a){
  const content=blocks(a);content.unshift(content.pop());
  const titles=wrap(a.label.toUpperCase(),32,true,width-2*pad);
  const sections=content.map(([head,arr],i)=>{const heading=wrap(head,29,true,width-2*pad-60),body=arr.map(v=>wrap(v,29,false,width-2*pad-44));return {heading,body,i,height:heading.length*38+14+body.reduce((n,ls)=>n+ls.length*39+11,0)+30}});
- const top=230+titles.length*40+32;cv.height=top+sections.reduce((n,p)=>n+p.height,0)+120;c=cv.getContext('2d');
+ const top=176+titles.length*40+32;cv.height=top+sections.reduce((n,p)=>n+p.height,0)+120;c=cv.getContext('2d');
  c.fillStyle='#ffffff';c.fillRect(0,0,width,cv.height);
- const lw=82,lh=lw*(logo.naturalHeight||logo.height)/(logo.naturalWidth||logo.width);c.drawImage(logo,pad,42,lw,Math.min(lh,145));
- c.fillStyle='#111111';c.textAlign='center';font(40,true);c.fillText('Orientações Pré-Operatórias',width/2,65);font(23,true);c.fillText('Centro de Custo:',width/2,105);font(25);c.fillText('HOSPITAL SÃO JOSÉ',width/2,137);font(22,false,true);c.fillText('Orientações ao paciente',width/2,169);font(20);c.fillText('Av. João Ribeiro, 846 — Santo Antônio, Aracaju/SE',width/2,201);
- let y=235;font(32,true);for(const line of titles){c.fillText(line,width/2,y);y+=40}
+ // Recorte circular do símbolo original: exclui o texto e o fundo retangular.
+ const iw=logo.naturalWidth||logo.width,ih=logo.naturalHeight||logo.height,side=Math.min(iw*.95,ih*.57),sx=(iw-side)/2,sy=ih*.035;
+ const diameter=90,lx=pad,ly=37;c.save();c.beginPath();c.arc(lx+diameter/2,ly+diameter/2,diameter/2,0,Math.PI*2);c.clip();c.drawImage(logo,sx,sy,side,side,lx,ly,diameter,diameter);c.restore();
+ c.fillStyle='#111111';c.textAlign='center';font(40,true);c.fillText('Orientações Pré-Operatórias',width/2,65);font(22,false,true);c.fillText('Orientações ao paciente',width/2,105);font(20);c.fillText('Av. João Ribeiro, 846 — Santo Antônio, Aracaju/SE',width/2,140);
+ let y=181;font(32,true);for(const line of titles){c.fillText(line,width/2,y);y+=40}
  c.strokeStyle='#b6b6b6';c.lineWidth=1.5;c.beginPath();c.moveTo(pad,y-12);c.lineTo(width-pad,y-12);c.stroke();y+=24;c.textAlign='left';
  function symbol(i,x,yy){c.strokeStyle='#333';c.fillStyle='#333';c.lineWidth=2.5;const r=15;c.beginPath();c.arc(x+r,yy-10,r,0,2*Math.PI);c.stroke();c.textAlign='center';font(20,true);c.fillText(['!','H','D','+','P','A'][i]||'•',x+r,yy-3);c.textAlign='left'}
  for(const p of sections){const start=y;symbol(p.i,pad,y);c.fillStyle='#111';font(29,true);for(const line of p.heading){c.fillText(line,pad+48,y);y+=38}y+=14;c.fillStyle='#222';font(29);for(const ls of p.body){c.fillText('•',pad+7,y);for(const line of ls){c.fillText(line,pad+36,y);y+=39}y+=11}y+=30;c.strokeStyle='#dedede';c.lineWidth=1;c.beginPath();c.moveTo(pad,y-13);c.lineTo(width-pad,y-13);c.stroke()}
