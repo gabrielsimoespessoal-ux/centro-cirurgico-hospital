@@ -24,6 +24,7 @@ add('urologia-tarde','Urologia — tarde','tarde','padrao','sete');
 add('vascular-manha','Vascular — manhã','manha','padrao','sete',{shortExams:true});
 add('leonardo-cortez-manha','Dr. Leonardo Cortez — manhã','manha','padrao','sete',{shortExams:true,orthosis:true});
 add('urologia-internacao-antecipada','Internação antecipada — Urologia','','internacao','sete');
+add('acompanhantes','Orientações para acompanhantes','','acompanhantes','',{svg:'/orientacoes/acompanhantes.svg'});
 function early(p){const m=String(p?.map_reservations||'').match(/\[\[HSJ_EXTRA_V2:([A-Za-z0-9+/=]+)\]\]/);if(m)try{return normal(JSON.parse(decodeURIComponent(escape(atob(m[1])))).pre)==='SIM'}catch(_){}return /INTERNACAO ANTECIPADA\s*:\s*SIM/.test(normal(p?.map_reservations))}
 function selection(p,h,choice){
  const s=normal(p?.specialty),doc=normal(p?.surgeon),t=turn(h);let key='';
@@ -38,6 +39,7 @@ function selection(p,h,choice){
  const files=items[key]?[items[key]]:[];
  const warning=files.length?'':'Não existe ficha fornecida para esta especialidade/médico e turno. Solicite a orientação específica à equipe; não substitua por outra ficha.';
  if(/UROLOG/.test(s)&&early(p))files.push(items['urologia-internacao-antecipada']);
+ files.push(items.acompanhantes);
  return {files,warning};
 }
 function prep(a){
@@ -56,7 +58,7 @@ function canvasFor(a){
  const lines=(s,size,bold=false,max=width-2*pad-40)=>{c.font=(bold?'bold ':'')+size+'px Arial';const arr=[];for(const paragraph of String(s).split('\n')){let line='';for(const word of paragraph.split(/\s+/)){const next=line?line+' '+word:word;if(c.measureText(next).width>max&&line){arr.push(line);line=word}else line=next}arr.push(line)}return arr};
  const content=blocks(a);let total=265;
  for(const [head,arr] of content){total+=52+lines(head,34,true).length*43;for(const s of arr)total+=lines(s,29).length*39+12}
- cv.height=total+150;c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,width,cv.height);c.fillStyle='#18365c';c.fillRect(0,0,width,170);c.textAlign='center';c.fillStyle='#fff';c.font='bold 47px Arial';c.fillText('HOSPITAL SÃO JOSÉ',width/2,68);c.font='26px Arial';c.fillText('Av. João Ribeiro, 846 — Santo Antônio, Aracaju/SE',width/2,115);c.fillText('ORIENTAÇÕES PRÉ-OPERATÓRIAS',width/2,151);
+ cv.height=total+150;c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,width,cv.height);c.fillStyle='#18365c';c.fillRect(0,0,width,170);c.textAlign='center';c.fillStyle='#fff';c.font='bold 47px Arial';c.fillText('HOSPITAL SÃO JOSÉ',width/2,68);c.font='26px Arial';c.fillText('Av. João Ribeiro, 846 — Santo Antônio, Aracaju/SE',width/2,115);c.fillText('ORIENTAÇÕES PRÉ-OPERATÓRIAS — VERSÃO ADAPTADA',width/2,151);
  c.textAlign='left';y=206;c.fillStyle='#18365c';c.font='bold 40px Arial';for(const l of lines(a.label.toUpperCase(),40,true,width-2*pad)){c.fillText(l,pad,y);y+=45}y+=18;
  for(const [head,arr] of content){c.fillStyle='#b32435';for(const l of lines(head,34,true)){c.fillText(l,pad,y);y+=43}c.fillStyle='#202631';for(const s of arr){const ll=lines(s,29);c.fillText('•',pad,y);for(const l of ll){c.fillText(l,pad+32,y);y+=39}y+=12}y+=30}
  c.fillStyle='#18365c';c.font='bold 27px Arial';c.fillText('NIR / Regulação e agendamento: (79) 2105-1000 / 2105-1059',pad,y);y+=35;c.fillText('WhatsApp: (79) 99649-7174',pad,y);
@@ -67,6 +69,7 @@ const cache=new Map();
 async function jpeg(a){
  if(!cache.has(a.key))cache.set(a.key,(async()=>{
   try{const res=await fetch('/orientacoes/jpg/'+a.key+'.jpg',{cache:'no-store'});if(res.ok&&/^image\/jpeg/i.test(res.headers.get('content-type')||''))return await res.blob()}catch(_){}
+  if(a.svg){const res=await fetch(a.svg);if(!res.ok)throw Error('Ficha de acompanhantes indisponível.');const u=URL.createObjectURL(new Blob([await res.text()],{type:'image/svg+xml'}));try{const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=reject;im.src=u});const cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);return await toBlob(cv,'image/jpeg')}finally{URL.revokeObjectURL(u)}}
   return toBlob(canvasFor(a),'image/jpeg');
  })());
  try{return await cache.get(a.key)}catch(e){cache.delete(a.key);throw e}
@@ -100,7 +103,7 @@ function renderGuide(id){
  const valid=document.createElement('label');valid.style.cssText='display:block;margin:8px 0;color:#9a3412;font-weight:bold';const check=document.createElement('input');check.type='checkbox';valid.append(check,document.createTextNode(' Confirmei as orientações de jejum e medicamentos com a equipe assistencial para este paciente.'));area.append(valid);
  const status=document.createElement('p');status.setAttribute('role','status');area.append(status);
  if(isGeneral(p)){const l=document.createElement('strong');l.textContent='A anestesia é local? * (confirmação obrigatória da equipe)';selector.append(l);choiceButtons(selector,area.dataset.choice,v=>{area.dataset.choice=v;check.checked=false;update()});const hint=document.createElement('p');hint.textContent='Somente escolha local se a equipe confirmar técnica exclusivamente local, sem sedação que exija jejum.';selector.append(hint)}
- function update(){box.replaceChildren();const sel=selection(p,time.value,area.dataset.choice);if(sel.warning){const w=document.createElement('p');w.style.color='#b42318';w.textContent=sel.warning;box.append(w)}for(const a of sel.files)assetActions(box,a,status,()=>check.checked);status.textContent='O lembrete sempre exige apresentação presencial antecipada dos exames.'}
+ function update(){box.replaceChildren();const sel=selection(p,time.value,area.dataset.choice);if(sel.warning){const w=document.createElement('p');w.style.color='#b42318';w.textContent=sel.warning;box.append(w)}for(const a of sel.files)assetActions(box,a,status,()=>check.checked);status.textContent='O lembrete sempre exige apresentação presencial antecipada dos exames. As fichas são versões adaptadas dos documentos, salvo quando o JPG original estiver disponível. Valide antes do envio.'}
  mb.append(area);time.addEventListener('change',()=>{check.checked=false;update()});update();
 }
 const oldOpen=window.hsjAgendaSurgery;
