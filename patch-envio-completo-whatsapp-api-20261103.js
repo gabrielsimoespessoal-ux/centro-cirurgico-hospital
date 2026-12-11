@@ -50,5 +50,6 @@
    relabel();
   }
  }
- habilitarSeConfigurado();
+ // Fluxo revisado em 11/12/2026: o operador escolhe, confere e copia as orientações JPG. A API antiga não substitui o lembrete manual nem oferece atalho com fichas desatualizadas.
+ // habilitarSeConfigurado();
 })();
