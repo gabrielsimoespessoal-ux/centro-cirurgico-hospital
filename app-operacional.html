@@ -211,7 +211,7 @@ f.addEventListener('load',()=>{try{const d=f.contentDocument;const inject=()=>{i
     initialized=true;
     const script=d.createElement('script');
     script.dataset.hsjLembretePratico='1';
-    script.src='/patch-lembrete-imagens-pratico-20261103.js?v=20261211-triagemv2-card01';
+    script.src='/patch-lembrete-imagens-pratico-20261103.js?v=20261211-dois-horarios01';
     script.onerror=()=>console.error('Não foi possível carregar o lembrete de imagens');
     d.head.appendChild(script);
    };
@@ -298,7 +298,7 @@ f.addEventListener('load',()=>{try{const d=f.contentDocument;const inject=()=>{i
    const inject=()=>{
     if(doc.querySelector('script[data-hsj-reminder-fix-20261104]'))return;
     const s=doc.createElement('script');s.dataset.hsjReminderFix20261104='1';
-    s.src='/patch-lembrete-corrigir-data-hora-20261104.js?v=20261104-01';
+    s.src='/patch-lembrete-corrigir-data-hora-20261104.js?v=20261211-dois-horarios01';
     s.onerror=()=>console.error('Falha ao ativar correção de data e horário do lembrete');
     doc.head.appendChild(s);
    };
