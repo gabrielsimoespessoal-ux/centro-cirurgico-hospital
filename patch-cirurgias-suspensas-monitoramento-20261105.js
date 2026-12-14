@@ -5,7 +5,7 @@ window.__hsjSuspensaoMapaObrigatoria20261105=true;
 const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const destinations={enfermeiro:'Monitoramento Enfermeiro',supervisao:'Monitoramento Supervisão',administrativo:'Monitoramento Administrativo'};
-let submitting=false,events=[],loaded=false;
+let submitting=false,annulling=false,events=[],loaded=false;
 const hsjSuspensionPreflight=new Map();
 const dateBR=s=>{const t=String(s||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(t)?t.split('-').reverse().join('/'):t||'—'};
 function openSuspension(id){
@@ -103,7 +103,7 @@ function addButtons(){
  }
 }
 async function loadEvents(){
- try{const r=await api('/rest/v1/surgery_suspension_events_hsj?select=*&order=suspended_at.desc&limit=5000');events=Array.isArray(r)?r:[];loaded=true}
+ try{const r=await api('/rest/v1/surgery_suspension_events_hsj?select=*&annulled_at=is.null&order=suspended_at.desc&limit=5000');events=Array.isArray(r)?r.filter(x=>!x.annulled_at):[];loaded=true}
  catch(e){loaded=false;const el=document.getElementById('hsjSuspRows');if(el)el.textContent='Não foi possível carregar o relatório: '+e.message}
 }
 function renderReport(){
@@ -115,14 +115,14 @@ function renderReport(){
  document.getElementById('hsjSuspCsv').onclick=()=>downloadReport();
  document.getElementById('hsjSuspPrint').onclick=printSuspensionReport;
  for(const k of ['hsjSuspFrom','hsjSuspTo','hsjSuspSearch'])document.getElementById(k).addEventListener('input',drawRows);
- if(loaded)drawRows();else loadEvents().then(()=>{if(S.view==='suspensas')drawRows()});
+ loaded=false;loadEvents().then(()=>{if(S.view==='suspensas')drawRows()});
 }
 function filteredEvents(){
  const start=document.getElementById('hsjSuspFrom')?.value||'',end=document.getElementById('hsjSuspTo')?.value||'',
  q=(document.getElementById('hsjSuspSearch')?.value||'').toLowerCase();
  return events.filter(r=>{
   const d=String(r.suspended_at||'').slice(0,10),p=S.rows.find(x=>x.id===r.surgery_id)||{};
-  return (!start||d>=start)&&(!end||d<=end)&&(!q||[p.patient_name,p.specialty,p.surgeon,p.procedure_name,r.reason].some(x=>String(x||'').toLowerCase().includes(q)));
+  return !r.annulled_at&&(!start||d>=start)&&(!end||d<=end)&&(!q||[p.patient_name,p.specialty,p.surgeon,p.procedure_name,r.reason].some(x=>String(x||'').toLowerCase().includes(q)));
  });
 }
 function summarizeSuspensions(rows){
@@ -139,14 +139,39 @@ function summaryMarkup(summary){
  '<div class="hsj-susp-summary-kpis"><div><strong>'+summary.total+'</strong><span>Cirurgias suspensas</span></div><div><strong>'+summary.reasons.length+'</strong><span>Motivos registrados</span></div><div><strong>'+summary.specialty.length+'</strong><span>Especialidades</span></div></div>'+
  '<div class="hsj-susp-summary-grid">'+grid('Por especialidade',summary.specialty)+grid('Encaminhamentos',summary.destinationsCount)+'</div></section>';
 }
-function reportTable(rows){
- const header='<table class="table"><thead><tr><th>Data da suspensão</th><th>Paciente</th><th>Data prevista</th><th>Procedimento</th><th>Especialidade</th><th>Médico</th><th>Motivo</th><th>Monitoramento</th></tr></thead><tbody>';
- return header+(rows.map(r=>{const p=S.rows.find(x=>x.id===r.surgery_id)||{};return '<tr><td>'+safe(new Date(r.suspended_at).toLocaleString('pt-BR'))+'</td><td>'+safe(p.patient_name||'Cadastro indisponível')+'</td><td>'+safe(dateBR(r.surgery_date))+'</td><td>'+safe(p.procedure_name||'—')+'</td><td>'+safe(p.specialty||'—')+'</td><td>'+safe(p.surgeon||'—')+'</td><td>'+safe(r.reason)+'</td><td>'+safe(destinations[r.destination]||r.destination)+'</td></tr>'}).join('')||'<tr><td colspan="8">Nenhuma cirurgia suspensa registrada no período.</td></tr>')+'</tbody></table>';
+function reportTable(rows,actions=false){
+ const header='<table class="table"><thead><tr><th>Data da suspensão</th><th>Paciente</th><th>Data prevista</th><th>Procedimento</th><th>Especialidade</th><th>Médico</th><th>Motivo</th><th>Monitoramento</th>'+(actions?'<th>Ações</th>':'')+'</tr></thead><tbody>';
+ return header+(rows.map(r=>{const p=S.rows.find(x=>x.id===r.surgery_id)||{};return '<tr><td>'+safe(new Date(r.suspended_at).toLocaleString('pt-BR'))+'</td><td>'+safe(p.patient_name||'Cadastro indisponível')+'</td><td>'+safe(dateBR(r.surgery_date))+'</td><td>'+safe(p.procedure_name||'—')+'</td><td>'+safe(p.specialty||'—')+'</td><td>'+safe(p.surgeon||'—')+'</td><td>'+safe(r.reason)+'</td><td>'+safe(destinations[r.destination]||r.destination)+'</td>'+(actions?'<td><button type="button" class="btn small" data-hsj-annul="'+safe(r.id)+'" style="color:#a61b29;border-color:#e7b2b8">Anular suspensão</button></td>':'')+'</tr>'}).join('')||'<tr><td colspan="'+(actions?9:8)+'">Nenhuma cirurgia suspensa registrada no período.</td></tr>')+'</tbody></table>';
 }
 function drawRows(){
  const target=document.getElementById('hsjSuspRows');if(!target||S.view!=='suspensas'||!loaded)return;
  const rows=filteredEvents(),summary=summarizeSuspensions(rows);
- target.innerHTML=summaryMarkup(summary)+'<h3 class="hsj-susp-detail-heading">Relação detalhada das suspensões</h3><div class="tablewrap">'+reportTable(rows)+'</div>';
+ target.innerHTML=summaryMarkup(summary)+'<h3 class="hsj-susp-detail-heading">Relação detalhada das suspensões</h3><div class="tablewrap">'+reportTable(rows,true)+'</div>';
+ target.querySelectorAll('[data-hsj-annul]').forEach(b=>{b.onclick=()=>openAnnul(b.dataset.hsjAnnul)});
+}
+function canCorrect(p,e){return p?.active===true&&p.stage==='fila'&&p.patient_status==='SUSPENSA'&&String(p.surgery_date||'').slice(0,10)===String(e.surgery_date||'').slice(0,10)&&String(p.suspension_notes||'').trim()===String(e.reason||'').trim()&&!!p.updated_at}
+async function openAnnul(eventId){
+ if(annulling||!UUID.test(eventId))return;
+ const event=events.find(e=>e.id===eventId&&!e.annulled_at);if(!event)return alert('Ocorrência não localizada. Atualize o relatório.');
+ annulling=true;let p;
+ try{const out=await api('/rest/v1/surgeries?id=eq.'+encodeURIComponent(event.surgery_id)+'&select=id,patient_name,stage,patient_status,surgery_date,suspension_notes,active,updated_at');if(!Array.isArray(out)||out.length!==1)throw Error('Cadastro não localizado.');p=out[0]}catch(e){alert('Não foi possível conferir o cadastro: '+e.message);return}finally{annulling=false}
+ if(S.view!=='suspensas')return;
+ const allowed=canCorrect(p,event);
+ const root=document.getElementById('modal');root.innerHTML='<div class="back"><div class="modal" style="max-width:680px"><div class="mh"><b>Anular suspensão registrada por engano</b><button class="btn" id="hsjAnnulClose" type="button">Fechar</button></div><div class="mb"><div class="notice"><b>'+safe(p.patient_name)+'</b><p>Cirurgia prevista: '+safe(dateBR(event.surgery_date))+' | Situação atual: '+safe(p.patient_status||'Não informada')+'</p><p>Motivo registrado: '+safe(event.reason)+'</p></div><p>A ocorrência será retirada do relatório, dos totais e das exportações de suspensões. O lançamento original permanecerá no histórico para auditoria.</p><div class="field"><label for="hsjAnnulMode">Tipo de correção *</label><select id="hsjAnnulMode"><option value="">Selecione a correção</option><option value="relatorio">Anular somente a ocorrência do relatório</option>'+(allowed?'<option value="realizada">Anular e corrigir para Cirurgia Realizada</option>':'')+'</select></div><p id="hsjAnnulHint" style="color:#805b16"></p><div class="field"><label for="hsjAnnulReason">Motivo da anulação *</label><textarea rows="3" id="hsjAnnulReason" maxlength="2000" placeholder="Ex.: Cirurgia realizada; suspensão lançada por engano."></textarea></div><p id="hsjAnnulError" role="alert" style="color:#b42318"></p></div><div class="mf"><button type="button" class="btn" id="hsjAnnulCancel">Cancelar</button><button type="button" class="btn primary" id="hsjAnnulSave">Confirmar anulação</button></div></div></div>';
+ const $=id=>document.getElementById(id),mode=$('hsjAnnulMode'),hint=$('hsjAnnulHint'),reason=$('hsjAnnulReason'),err=$('hsjAnnulError'),save=$('hsjAnnulSave');
+ const close=()=>{if(!annulling)root.innerHTML=''};$('hsjAnnulClose').onclick=$('hsjAnnulCancel').onclick=close;
+ mode.onchange=()=>{hint.textContent=mode.value==='realizada'?'Use somente se a execução da cirurgia estiver confirmada. O cadastro será encaminhado para Cirurgias Realizadas e o monitoramento exclusivo desta suspensão poderá ser encerrado.':mode.value==='relatorio'?'Esta opção não altera a situação do cadastro nem encerra monitoramentos.':''};
+ if(!allowed)hint.textContent='A correção automática da etapa não se aplica à situação atual. É possível anular somente o registro indevido, preservando o cadastro.';
+ save.onclick=async()=>{if(annulling)return;const m=mode.value,why=reason.value.trim();if(!['relatorio','realizada'].includes(m)||m==='realizada'&&!allowed||why.length<3){err.textContent='Selecione a correção e informe o motivo.';return}
+ if(!confirm(m==='realizada'?'Confirma que esta cirurgia foi efetivamente realizada e que a suspensão foi lançada por engano?':'Confirma anular apenas esta ocorrência de suspensão, sem alterar a situação do paciente?'))return;
+ annulling=true;save.disabled=true;err.textContent='';
+ try{const out=await api('/rest/v1/rpc/hsj_anular_suspensao',{method:'POST',body:JSON.stringify({p_event_id:event.id,p_reason:why,p_mode:m,p_expected_updated_at:p.updated_at})});if(String(out).replaceAll('"','')!==event.id)throw Error('O servidor não confirmou a anulação. Atualize o relatório antes de repetir.');
+ const verified=await api('/rest/v1/surgery_suspension_events_hsj?id=eq.'+encodeURIComponent(event.id)+'&select=id,annulled_at');if(!Array.isArray(verified)||verified.length!==1||!verified[0].annulled_at)throw Error('Não foi possível conferir a anulação. Atualize o relatório antes de repetir.');
+ events=events.filter(x=>x.id!==event.id);root.innerHTML='';if(S.view==='suspensas')drawRows();
+ try{await load();await loadEvents();if(S.view==='suspensas')drawRows()}catch(_){alert('Anulação confirmada. Atualize o relatório para conferir os demais dados.');return}
+ alert(m==='realizada'?'Suspensão anulada e cirurgia encaminhada para Cirurgias Realizadas.':'Ocorrência anulada e retirada do relatório. Cadastro e monitoramentos preservados.');
+ }catch(e){err.textContent='Anulação não confirmada: '+e.message}finally{annulling=false;if(save.isConnected)save.disabled=false}
+ };
 }
 function printSuspensionReport(){
  if(!loaded)return alert('O relatório ainda está carregando. Atualize os indicadores antes de imprimir.');
