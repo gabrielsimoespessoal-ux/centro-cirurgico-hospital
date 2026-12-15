@@ -11,15 +11,13 @@ function dateBR(value){
  const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
  return m?m[3]+'/'+m[2]+'/'+m[1]:String(value||'');
 }
-window.hsjEnviarConsultaWhatsapp=function(id,draft={}){
- const stored=S.rows.find(r=>r.id===id);
- const x=stored?{...stored,...draft}:null;
- if(!x)return alert('Cadastro não encontrado. Atualize a página.');
- if(!x.consultation_date||!x.consultation_time)return alert('Salve a data e o horário da consulta antes de abrir o WhatsApp.');
+window.hsjLinkConsultaWhatsapp=function(x,responsibleOverride=''){
+ if(!x)throw Error('Cadastro não encontrado. Atualize a página.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(x.consultation_date||''))||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(x.consultation_time||'').slice(0,5)))throw Error('Salve a data e o horário da consulta antes de abrir o WhatsApp.');
  const phone=numberBR(x.phone);
- if(!phone)return alert('Telefone do paciente não informado ou inválido. Informe o WhatsApp com DDD no cadastro do paciente antes do envio.');
- const responsible=String(document.getElementById('f_registration_professional')?.value?.trim()||x.registration_professional||x.appointment_responsible||'').trim();
- if(!responsible)return alert('Informe e salve o profissional responsável pelo agendamento antes de enviar o lembrete.');
+ if(!phone)throw Error('Telefone do paciente não informado ou inválido. Informe o WhatsApp com DDD no cadastro do paciente antes do envio.');
+ const responsible=String(responsibleOverride||x.registration_professional||x.appointment_responsible||'').trim();
+ if(!responsible)throw Error('Informe e salve o profissional responsável pelo agendamento antes de enviar o lembrete.');
  const parts=[
  '🏥 *HOSPITAL SÃO JOSÉ*',
  '*Confirmação de agendamento de consulta*',
@@ -37,7 +35,12 @@ window.hsjEnviarConsultaWhatsapp=function(id,draft={}){
  '',
  'Em caso de dúvidas, entre em contato com nossa equipe.'
  ].filter(v=>v!==null);
- const link='https://wa.me/'+phone+'?text='+encodeURIComponent(parts.join('\n'));
+ return 'https://wa.me/'+phone+'?text='+encodeURIComponent(parts.join('\n'));
+};
+window.hsjEnviarConsultaWhatsapp=function(id,draft={}){
+ const stored=S.rows.find(r=>r.id===id);
+ const x=stored?{...stored,...draft}:null;
+ let link;try{link=window.hsjLinkConsultaWhatsapp(x,document.getElementById('f_registration_professional')?.value?.trim()||'')}catch(e){return alert(e.message)}
  const opened=window.open(link,'_blank','noopener,noreferrer');
  if(!opened)alert('O navegador pode ter bloqueado a abertura do WhatsApp. Permita pop-ups para este aplicativo e clique novamente.');
 };
