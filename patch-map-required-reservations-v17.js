@@ -27,7 +27,7 @@ window.editMapPatient=function(id){
   document.getElementById('modal').innerHTML=`<div class="back"><div class="modal" style="max-width:820px">
     <div class="mh"><b>🏥 Agendamento no Mapa: ${esc(x.patient_name)}</b><button class="btn" onclick="document.getElementById('modal').innerHTML=''">Fechar</button></div>
     <div class="mb">
-      <div class="notice" style="margin-bottom:12px"><b>Obrigatório:</b> informar se o paciente possui reserva de UTI e reserva de sangue antes de salvar o agendamento.</div>
+      <div class="notice" style="margin-bottom:12px"><b>Obrigatório:</b> informar SIM ou NÃO para reserva de UTI, reserva de sangue e internação antecipada antes de salvar o agendamento.</div>
       <div class="grid">
         ${selectField('Sala *','map_room',x.map_room,['Sala 01','Sala 02','Sala 03','Sala 04'])}
         ${field('Data da cirurgia *','surgery_date',x.surgery_date,'date')}
