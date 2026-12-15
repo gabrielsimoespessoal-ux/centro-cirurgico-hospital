@@ -77,6 +77,7 @@ const css=`
 #jordana-cal .jc-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
 #jordana-cal .jc-detail{border:1px solid #d6e4f2;border-radius:9px;padding:12px;background:white;margin-top:12px;font-size:12px;line-height:1.7}
 #jordana-cal .jc-note{font-size:11px;color:#627389;margin-top:9px}
+#jordana-cal .jc-wa{background:#08783e;color:#fff;border:1px solid #076734;border-radius:6px;padding:7px 10px;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}#jordana-cal .jc-wa:disabled{opacity:.6;cursor:wait}@media print{#jordana-cal .jc-wa-col{display:none!important}}
 @media(max-width:700px){#jordana-cal{padding:9px}#jordana-cal .jc-day{padding:4px;min-height:69px}#jordana-cal .jc-date{font-size:12px}#jordana-cal .jc-meta,#jordana-cal .jc-lbl{font-size:9px}#jordana-cal .jc-week,#jordana-cal .jc-days{gap:2px}}
 @media print{#jordana-cal .jc-bar,#jordana-cal .jc-foot{display:none!important}#jordana-cal{break-inside:avoid}#jordana-cal .jc-day{min-height:65px}}
 `;
@@ -90,10 +91,10 @@ function patientsHtml(){
  if(!showSelectedPatients||!selectedDate)return '';
  const list=rows.filter(x=>x.consultation_date===selectedDate&&(selectedMode==='geral'||norm(x.specialty).includes(selectedMode==='ortopedia'?'ORTOPED':'UROLOG')))
   .sort((a,b)=>String(a.consultation_time||'').localeCompare(String(b.consultation_time||''))||String(a.patient_name||'').localeCompare(String(b.patient_name||'')));
- const th=['Hora','Paciente','IDS','Especialidade','Médico','Unidade','Origem do cadastro'].map(v=>'<th style="text-align:left;padding:8px;border-bottom:1px solid #ccd9e8">'+v+'</th>').join('');
- const tr=list.map(p=>'<tr>'+[String(p.consultation_time||'').slice(0,5)||'—',p.patient_name||'—',p.ids||'—',p.specialty||'—',p.surgeon||'—',p.source_unit||'—',p.consultation_only?'Cadastro exclusivo da consulta':'Paciente da jornada'].map(v=>'<td style="padding:8px;border-bottom:1px solid #e2eaf4">'+escapePatient(v)+'</td>').join('')+'</tr>').join('');
+ const th=['Hora','Paciente','IDS','Especialidade','Médico','Unidade','Origem do cadastro'].map(v=>'<th style="text-align:left;padding:8px;border-bottom:1px solid #ccd9e8">'+v+'</th>').join('')+'<th class="jc-wa-col" style="text-align:left;padding:8px;border-bottom:1px solid #ccd9e8">Lembrete</th>';
+ const tr=list.map(p=>'<tr>'+[String(p.consultation_time||'').slice(0,5)||'—',p.patient_name||'—',p.ids||'—',p.specialty||'—',p.surgeon||'—',p.source_unit||'—',p.consultation_only?'Cadastro exclusivo da consulta':'Paciente da jornada'].map(v=>'<td style="padding:8px;border-bottom:1px solid #e2eaf4">'+escapePatient(v)+'</td>').join('')+'<td class="jc-wa-col" style="padding:8px;border-bottom:1px solid #e2eaf4"><button type="button" class="jc-wa" data-jc-wa="'+escapePatient(p.id)+'" title="Abrir lembrete desta consulta no WhatsApp">📲 WhatsApp</button></td></tr>').join('');
  return '<div id="jc-selected-patients" class="jc-detail" style="background:#f8fbff;margin-top:10px"><b>Pacientes agendados — '+dateBR(selectedDate)+' ('+list.length+')</b>'+
- (list.length?'<div style="overflow:auto;margin-top:8px"><table style="width:100%;min-width:750px;border-collapse:collapse;font-size:12px"><thead><tr>'+th+'</tr></thead><tbody>'+tr+'</tbody></table></div>':'<p>Nenhum paciente agendado nesta data e seleção.</p>')+
+ (list.length?'<div style="overflow:auto;margin-top:8px"><table style="width:100%;min-width:850px;border-collapse:collapse;font-size:12px"><thead><tr>'+th+'</tr></thead><tbody>'+tr+'</tbody></table></div>':'<p>Nenhum paciente agendado nesta data e seleção.</p>')+
  '<div class="jc-note">Relação extraída da agenda central, incluindo cadastros exclusivos para consulta, independentemente dos filtros gerais.</div></div>';
 }
 function html(){
@@ -120,6 +121,28 @@ function html(){
   +'<div class="jc-note">Referência geral de cores: 10 consultas por dia, inclusive fins de semana. Quarta: até 7 consultas de Ortopedia. Urologia: até 2 consultas por dia útil. O calendário é informativo e não altera nem bloqueia agendamentos.</div>'
   +(error?'<div class="jc-detail" style="color:#a42318">Não foi possível atualizar vagas: '+String(error).replace(/</g,'&lt;')+'. Dados anteriores preservados.</div>':'');
 }
+const sendingConsult=new Set();
+async function sendCalendarReminder(id,button){
+ if(sendingConsult.has(id))return;
+ const listed=rows.find(p=>String(p.id)===String(id)&&p.consultation_date===selectedDate);
+ if(!listed||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(String(id)))return alert('Consulta não localizada. Atualize o calendário.');
+ if(typeof window.hsjLinkConsultaWhatsapp!=='function')return alert('O lembrete ainda não está disponível. Atualize a página.');
+ if(!localStorage.getItem('sb_access_token')||S.profile?.approved!==true)return alert('Faça login antes de enviar o lembrete.');
+ // Abertura no clique, antes da consulta assíncrona, para evitar bloqueio de pop-up.
+ const pop=window.open('about:blank','_blank');if(!pop)return alert('Permita pop-ups para o JORDANA e clique novamente.');
+ sendingConsult.add(id);button.disabled=true;const label=button.textContent;button.textContent='Conferindo...';
+ try{
+  pop.opener=null;
+  const found=await api('/rest/v1/surgeries?id=eq.'+encodeURIComponent(id)+'&active=eq.true&select=id,active,patient_name,phone,consultation_date,consultation_time,specialty,surgeon,registration_professional,appointment_responsible');
+  if(!Array.isArray(found)||found.length!==1||String(found[0].id)!==String(id)||found[0].active!==true)throw Error('Consulta não localizada ou cadastro inativo. Atualize o calendário.');
+  const p=found[0];
+  if(!p.consultation_date||p.consultation_date!==listed.consultation_date||String(p.consultation_time||'').slice(0,5)!==String(listed.consultation_time||'').slice(0,5)||norm(p.patient_name)!==norm(listed.patient_name)||norm(p.surgeon)!==norm(listed.surgeon)||norm(p.specialty)!==norm(listed.specialty))throw Error('A consulta foi alterada ou cancelada. Atualize o calendário antes de enviar.');
+  if(!localStorage.getItem('sb_access_token')||S.profile?.approved!==true)throw Error('Sessão encerrada. Faça login novamente.');
+  if(pop.closed)throw Error('A janela foi fechada. Clique novamente.');
+  pop.location.href=window.hsjLinkConsultaWhatsapp(p);
+ }catch(e){try{pop.close()}catch(_){}alert(e?.message||'Não foi possível abrir o lembrete.');}
+ finally{sendingConsult.delete(id);if(button.isConnected){button.disabled=false;button.textContent=label}}
+}
 function redraw(){
  const e=document.getElementById('jordana-cal');
  if(!e||S.view!=='consulta_preop')return;
@@ -131,6 +154,7 @@ function redraw(){
  e.querySelector('#jc-today').onclick=()=>{const d=new Date();year=d.getFullYear();month=d.getMonth();selectedDate=today();showSelectedPatients=false;redraw()};
  e.querySelector('#jc-update').onclick=refresh;
  e.querySelectorAll('[data-jc-date]').forEach(b=>b.onclick=()=>{selectedDate=b.dataset.jcDate;showSelectedPatients=false;redraw()});
+ e.querySelectorAll('[data-jc-wa]').forEach(b=>{b.onclick=()=>sendCalendarReminder(b.dataset.jcWa,b)});
  if(selectedDate){
   e.querySelector('#jc-filter-date').onclick=()=>{showSelectedPatients=!showSelectedPatients;redraw();if(showSelectedPatients)document.getElementById('jc-selected-patients')?.scrollIntoView({block:'nearest',behavior:'smooth'});};
  }
