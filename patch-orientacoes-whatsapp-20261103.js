@@ -29,7 +29,7 @@ add('vascular-manha','Vascular — manhã','manha','padrao','sete',{shortExams:t
 add('leonardo-cortez-manha','Dr. Leonardo Cortez — manhã','manha','padrao','sete',{shortExams:true,orthosis:true});
 add('urologia-internacao-antecipada','Internação antecipada — Urologia','','internacao','sete');
 add('acompanhantes','Orientações para acompanhantes','','acompanhantes','',{svg:'/orientacoes/acompanhantes.svg'});
-function mapEarly(p){const raw=String(p?.map_reservations||''),m=raw.match(/\[\[HSJ_EXTRA_V2:([A-Za-z0-9+/=]+)\]\]/);if(m)try{const v=normal(JSON.parse(decodeURIComponent(escape(atob(m[1])))).pre);if(v==='SIM'||v==='NAO')return v==='SIM'?'sim':'nao'}catch(_){}const v=normal(raw).match(/INTERNACAO ANTECIPADA\s*:\s*(SIM|NAO)/);return v?v[1]==='SIM'?'sim':'nao':''}
+function mapEarly(p){const f=window.hsjMapReservationFlags?.(p?.map_reservations);if(f)return f.pre==='SIM'?'sim':f.pre==='NÃO'?'nao':'';return ''}
 function selection(p,h,choice){const t=turn(h),s=normal(p?.specialty),doc=normal(p?.surgeon);let key='';
  if(!validChoice(p,choice))return {files:[],warning:isGeneral(p)?'Informe se a anestesia é local.':'Informe se haverá internação antecipada da Urologia.'};
  if(!t)return {files:[],warning:'Informe horário válido de manhã ou à tarde.'};
@@ -96,9 +96,8 @@ function assetActions(parent,a,status,approved=()=>true){
 }
 function choiceButtons(parent,initial,onChange,uro=false){const group=document.createElement('div');group.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:8px 0';group.setAttribute('role','group');group.setAttribute('aria-label',uro?'Internação antecipada da Urologia':'Anestesia local');let v=initial;const pairs=uro?[['sim','SIM'],['nao','NÃO']]:[['local','SIM — Local'],['nao-local','NÃO — Não local']];const buttons=pairs.map(([key,label])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{v=key;paint();onChange(v)};group.append(b);return [key,b]});function paint(){for(const [key,b] of buttons){b.className='btn '+(key===v?'primary':'');b.setAttribute('aria-pressed',String(key===v))}}paint();parent.append(group)}
 function renderGuide(id){const p=S.rows.find(r=>String(r.id)===String(id)),mb=document.querySelector('#modal .modal .mb'),time=document.getElementById('ac_time'),ins=document.getElementById('ac_instructions');if(!p||!mb||!time||!ins)return;document.getElementById('hsj-orientacoes-anexos')?.remove();const area=document.createElement('section');area.id='hsj-orientacoes-anexos';area.style.cssText='margin-top:16px;padding:15px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc';area.dataset.choice=recorded(p,ins.value);ins.value=strip(ins.value);const title=document.createElement('h3');title.textContent='Orientações pré-operatórias — modelo institucional';area.append(title);const selector=document.createElement('div'),box=document.createElement('div'),status=document.createElement('p');status.setAttribute('role','status');area.append(selector,box,status);
- const raw=normal(String(p.map_reservations||'').replace(/\[\[HSJ_EXTRA_V2:[A-Za-z0-9+/=]+\]\]/g,''));const yesno=v=>normal(v)==='SIM'?'sim':normal(v)==='NAO'?'nao':'';
- const mapFlag=k=>{const m=raw.match(new RegExp('RESERVA\\s+(?:DE\\s+)?'+k+'\\s*:\\s*(SIM|NAO)\\b'));return yesno(m?.[1])};
- area.dataset.uti=mapFlag('UTI');area.dataset.blood=mapFlag('SANGUE');area.dataset.early=mapEarly(p)||(isUro(p)?area.dataset.choice:'');
+ const saved=window.hsjMapReservationFlags?.(p.map_reservations)||{};const yesno=v=>normal(v)==='SIM'?'sim':normal(v)==='NAO'?'nao':'';
+ area.dataset.uti=yesno(saved.uti);area.dataset.blood=yesno(saved.blood);area.dataset.early=yesno(saved.pre);
  if(isUro(p))area.dataset.choice=area.dataset.early;
  const reserveTitle=document.createElement('h3');reserveTitle.textContent='Reservas e internação — preenchimento obrigatório';selector.append(reserveTitle);
  const reserveGrid=document.createElement('div');reserveGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px';selector.append(reserveGrid);
