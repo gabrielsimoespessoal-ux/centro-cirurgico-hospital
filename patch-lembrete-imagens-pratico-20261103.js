@@ -9,7 +9,7 @@ const dateOnly=v=>{const t=String(v||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(t))retur
 const weekday=v=>dateOnly(v)?new Intl.DateTimeFormat('pt-BR',{weekday:'long',timeZone:'UTC'}).format(new Date(v+'T12:00:00Z')).toUpperCase():'';
 const dated=v=>dateOnly(v)?fmt(v)+' ('+weekday(v)+')':'[DATA A CONFIRMAR]';
 const dayBefore=v=>{if(!dateOnly(v))return '';const d=new Date(v+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)};
-const bloodFlag=p=>{const raw=clean(String(p?.map_reservations||'').replace(/\[\[HSJ_EXTRA_V2:[A-Za-z0-9+/=]+\]\]/g,''));const m=raw.match(/RESERVA\s+(?:DE\s+)?SANGUE\s*:\s*(SIM|NAO)\b/);return m?m[1]:''};
+const bloodFlag=p=>{const v=window.hsjMapReservationFlags?.(p?.map_reservations)?.blood;return v==='SIM'?'SIM':v==='NÃO'?'NAO':''};
 const number=raw=>{let n=String(raw||'').replace(/\D/g,'');if(n.startsWith('55')&&[12,13].includes(n.length))n=n.slice(2);return [10,11].includes(n.length)?'55'+n:null};
 function close(){document.getElementById('hsj-lembrete-imagens-modal')?.remove()}
 async function abrir(id){
