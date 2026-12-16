@@ -1,13 +1,22 @@
 (()=>{
 if(window.__hsjMapaExtraV2)return;window.__hsjMapaExtraV2=true;
-const marker=/\s*\[\[(HSJ_EXTRA_V2|HSJ_MAPA_V1):([A-Za-z0-9+/=]+)\]\]\s*$/;
+// Metadados internos nunca devem aparecer como texto no Mapa.
+const markers=()=>/\[\[(HSJ_EXTRA_V2|HSJ_MAPA_V1):([^\]\r\n]*)\]\]/g;
+const cleanMarkers=v=>String(v??'').replace(markers(),'').trim();
 const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
 const yesno=v=>norm(v)==='SIM'?'SIM':norm(v)==='NAO'?'NÃO':'';
-function decode(raw){const s=String(raw||''),m=s.match(marker);if(!m)return {base:s,pre:'',notes:''};try{const info=JSON.parse(decodeURIComponent(escape(atob(m[2]))));return {base:s.replace(marker,''),pre:m[1]==='HSJ_EXTRA_V2'?info.pre||'':info.antecipada||'',notes:m[1]==='HSJ_EXTRA_V2'?info.notes||'':info.observacao||''}}catch{return {base:s.replace(marker,''),pre:'',notes:''}}}
+function decode(raw){
+ const s=String(raw||''),all=[...s.matchAll(markers())],m=all[all.length-1],base=cleanMarkers(s);
+ if(!m)return {base,pre:'',notes:'',hasMarker:false};
+ // O último bloco é o vigente. Não recuperar escolhas antigas quando ele estiver inválido.
+ try{const info=JSON.parse(decodeURIComponent(escape(atob(m[2]))));if(!info||typeof info!=='object'||Array.isArray(info))throw Error('Metadados inválidos');
+ return {base,pre:m[1]==='HSJ_EXTRA_V2'?info.pre||'':info.antecipada||'',notes:cleanMarkers(m[1]==='HSJ_EXTRA_V2'?info.notes||'':info.observacao||''),hasMarker:true};
+ }catch{return {base,pre:'',notes:'',hasMarker:true}}
+}
 function flags(raw){
  const p=decode(raw),segments=p.base.split(/[|;\n]/),keys={uti:/^RESERVA\s+(?:DE\s+)?UTI\s*:\s*(.*)$/,blood:/^RESERVA\s+(?:DE\s+)?SANGUE\s*:\s*(.*)$/,pre:/^INTERNACAO ANTECIPADA\s*:\s*(.*)$/};
  const get=k=>{const vals=segments.map(x=>norm(x).match(keys[k])).filter(Boolean).map(m=>yesno(m[1]));return vals.length&&vals.every(v=>v&&v===vals[0])?vals[0]:''};
- const pre=marker.test(String(raw||''))?yesno(p.pre):get('pre');
+ const pre=p.hasMarker?yesno(p.pre):get('pre');
  const obs=segments.filter(x=>!Object.values(keys).some(re=>re.test(norm(x)))).map(x=>x.trim()).filter(Boolean).join(' | ');
  return {uti:get('uti'),blood:get('blood'),pre,obs,notes:p.notes};
 }
