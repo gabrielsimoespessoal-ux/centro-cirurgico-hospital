@@ -29,8 +29,7 @@ BEGIN
     IF EXISTS(SELECT 1 FROM unnest(ARRAY['sintomas_combinados','acompanhante_orientado','pa_glicemia_v2','uso_diario','suspensao_orientada','exames_validos','exames_presenciais_orientado']) AS k WHERE coalesce(p_answers->>k,'') NOT IN ('SIM','NÃO')) THEN RAISE EXCEPTION 'Responda todas as perguntas da entrevista'; END IF;
     IF coalesce(p_answers->>'jejum_orientado','') NOT IN ('SIM','NÃO','NÃO SE APLICA') THEN RAISE EXCEPTION 'Informe a orientação de jejum'; END IF;
     IF coalesce(p_answers->>'jejum_registro_version','') <> '1' THEN RAISE EXCEPTION 'Atualize o aplicativo para registrar a triagem com horário do jejum'; END IF;
-    IF EXISTS(SELECT 1 FROM unnest(ARRAY['alergias','cirurgias_previas','documentos']) AS k WHERE coalesce(p_answers->>k,'') NOT IN ('SIM','NÃO')) THEN RAISE EXCEPTION 'Responda alergias, cirurgias anteriores e orientações sobre documentos'; END IF;
-    IF p_answers->>'alergias'='SIM' AND nullif(trim(coalesce(p_answers->>'alergias_detalhes','')),'') IS NULL THEN RAISE EXCEPTION 'Informe as alergias'; END IF;
+    IF EXISTS(SELECT 1 FROM unnest(ARRAY['cirurgias_previas','documentos']) AS k WHERE coalesce(p_answers->>k,'') NOT IN ('SIM','NÃO')) THEN RAISE EXCEPTION 'Responda cirurgias anteriores e orientações sobre documentos'; END IF;
     IF p_answers->>'suspensao_orientada'='SIM' AND nullif(trim(coalesce(p_answers->>'suspensao_detalhes','')),'') IS NULL THEN RAISE EXCEPTION 'Informe o medicamento cuja suspensão foi orientada'; END IF;
     IF p_answers->>'jejum_orientado'='SIM' THEN
       IF coalesce(p_answers->>'jejum_data','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' OR coalesce(p_answers->>'jejum_hora','') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' THEN RAISE EXCEPTION 'Informe data e horário orientados para início do jejum'; END IF;
