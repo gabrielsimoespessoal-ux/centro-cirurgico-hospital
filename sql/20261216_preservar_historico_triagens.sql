@@ -20,13 +20,13 @@ BEGIN
         'observacoes', OLD.triage_notes,
         'profissional', prior_answers->>'entrevistador_nome',
         'profissional_id', OLD.triage_by,
-        'procedimento', OLD.procedure_name,
-        'especialidade', OLD.specialty
+        'procedimento', coalesce(prior_answers->>'procedimento_registrado',OLD.procedure_name),
+        'especialidade', coalesce(prior_answers->>'especialidade_registrada',OLD.specialty)
       ));
     END IF;
     -- Older app versions must not inherit a previous respondent's identity.
     IF nullif(next_answers->>'entrevista_id','') IS NULL OR next_answers->>'entrevista_id' IS NOT DISTINCT FROM prior_answers->>'entrevista_id' THEN
-      next_answers := next_answers - ARRAY['entrevista_id','entrevistado_tipo','entrevistado_nome','entrevistado_vinculo','entrevistador_nome','orientacoes_registradas','data_cirurgia_registrada'];
+      next_answers := next_answers - ARRAY['entrevista_id','entrevistado_tipo','entrevistado_nome','entrevistado_vinculo','entrevistador_nome','orientacoes_registradas','data_cirurgia_registrada','procedimento_registrado','especialidade_registrada'];
     ELSE
       IF coalesce(next_answers->>'entrevistado_tipo','') NOT IN ('paciente','terceiro')
          OR length(trim(coalesce(next_answers->>'entrevistado_nome',''))) < 2
