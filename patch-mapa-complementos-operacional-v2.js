@@ -41,7 +41,7 @@ window.addEventListener('beforeprint',()=>document.querySelectorAll('#content .m
 
 // Documento de impressão independente: sem CSS de navegação, ações ou larguras da tela.
 const dedicatedPrintCSS="@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#172638;font-family:Arial,sans-serif}body{font-size:8pt;line-height:1.2}h1{font-size:15pt;margin:0 0 3px} .period{font-size:8pt;margin:0 0 7px;color:#35485a}.summary{display:flex;gap:5mm;margin:0 0 3mm;break-inside:avoid}.summary div{border:1px solid #d7e0e9;border-left:3px solid #35649b;padding:3px 7px;flex:1}.summary strong{font-size:13pt;display:block}.summary span{font-size:8pt;font-weight:bold}.report{width:100%;table-layout:fixed;border-collapse:collapse;font-size:8pt}.report th,.report td{padding:4px 3px;text-align:left;vertical-align:top;border-bottom:1px solid #c7d2dc;overflow-wrap:break-word;word-break:normal;white-space:normal}.report th{font-size:7.5pt;background:#edf3f8;color:#153b59;line-height:1.15}.report thead{display:table-header-group}.report tr{break-inside:avoid;page-break-inside:avoid}.report td{line-height:1.2}.report td[data-col=responsavel]{font-size:7.5pt;border-left:1px solid #d8e1e8}.report td[data-col=paciente]{font-weight:bold}.report td[data-col=sala],.report td[data-col=ordem]{text-align:center}.report td[data-col=reservas]{padding:3px 5px}.reserve-lines{display:flex;flex-direction:column;gap:2px;align-items:stretch}.reserve-line{display:block;min-width:0;border-radius:3px;border:1px solid;padding:2px 4px;line-height:1.15;font-size:8pt;font-weight:bold;overflow-wrap:normal;word-break:normal}.reserve-line strong{white-space:nowrap}.yes{color:#a31c15;background:#ffe8e5;border-color:#c84a42}.no{color:#17623c;background:#e7f5ec;border-color:#86bd9d}.pending{color:#805300;background:#fff2d5;border-color:#d4a14c}.exam{display:block;width:fit-content;max-width:100%;font-size:7.5pt;font-weight:bold;margin:3px 0 0;padding:2px 3px;border:1px solid;border-radius:3px}.notes{margin-top:3px;font-size:7.5pt;font-weight:normal;white-space:pre-wrap;overflow-wrap:break-word}.empty{text-align:center!important;padding:8px!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@media screen{body{padding:14px;min-width:1000px}.report{min-width:1000px}}@media print{body{padding:0}.summary{display:flex}}";
-const dedicatedWeights={sala:4,ordem:4,paciente:13,sexo:6,idade:4,nascimento:8,procedimento:14,especialidade:8,medico:8,data:6,reservas:17,responsavel:8};
+const dedicatedWeights={sala:4,ordem:5,paciente:13,sexo:5,idade:4,nascimento:7,procedimento:14,especialidade:9,medico:8,data:6,reservas:17,responsavel:8};
 function buildDedicatedPrint(root,doc){
  const table=Array.from(root.querySelectorAll('.tablewrap table')).find(t=>{const h=Array.from(t.querySelectorAll('thead th')).map(x=>printColumnKey(x.textContent));return h.includes('reservas')&&h.includes('responsavel')});
  if(!table)throw Error('Tabela do mapa não localizada. Atualize a página.');
@@ -61,13 +61,13 @@ function buildDedicatedPrint(root,doc){
  for(const h of headers)create('th',h.key==='reservas'?'RESERVAS / INTERNAÇÃO':h.label,hr);
  const tbody=create('tbody',null,out);let count=0;
  for(const original of table.querySelectorAll('tbody tr')){
-  const cells=Array.from(original.children);if(cells.length!==table.querySelectorAll('thead th').length)continue;
+  const cells=Array.from(original.children);if(cells.length!==table.querySelectorAll('thead th').length){if(cells.length===1&&cells[0].colSpan>1&&/nenhum|nenhuma/i.test(cells[0].textContent))continue;throw Error('A tabela está incompleta. Atualize o mapa para não omitir registros na impressão.');}
   const tr=create('tr',null,tbody);count++;
   for(const h of headers){
    const source=cells[h.index],td=create('td',null,tr);td.dataset.col=h.key;
    if(h.key==='reservas'){
     // Reusa os indicadores exibidos na própria linha, sem interpretar "não informado" como NÃO.
-    const badges=Array.from(source.querySelectorAll('.hsj-res-badge'));
+    const badges=Array.from(source.querySelectorAll('.hsj-res-badge'));if(badges.length!==3)throw Error('Os indicadores de reserva ainda não estão prontos. Atualize o Mapa antes de imprimir.');
     const labels=['UTI','Sangue','Internação antecipada'];
     const lines=create('div',null,td,'reserve-lines');
     for(let n=0;n<3;n++){
